@@ -96,12 +96,6 @@ tabSignup.addEventListener('click', () => {
     clearFeedback(authFeedback);
 });
 
-document.getElementById('btn-fill-demo').addEventListener('click', () => {
-    tabSignin.click();
-    document.getElementById('email').value = 'trader@scientificoperator.com';
-    document.getElementById('password').value = 'Operator123!';
-});
-
 authForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     clearFeedback(authFeedback);
