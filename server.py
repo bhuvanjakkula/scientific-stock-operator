@@ -170,6 +170,53 @@ def _save_users(users: dict) -> None:
         pass
 
 
+def _sign_account_record(user: dict) -> str:
+    payload = {
+        "email": user["email"],
+        "mobile": user.get("mobile", ""),
+        "salt": user["salt"],
+        "password_hash": user["password_hash"],
+        "plan": user.get("plan"),
+        "paid": bool(user.get("paid", False)),
+        "updated_at": int(user.get("updated_at") or user.get("created_at") or time.time()),
+    }
+    raw = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+    b64 = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+    sig = hmac.new(SECRET_KEY, b64.encode("ascii"), hashlib.sha256).hexdigest()
+    return f"{b64}.{sig}"
+
+
+def _verify_account_token(token: Optional[str]) -> Optional[dict]:
+    if not token or "." not in token:
+        return None
+    try:
+        b64, sig = token.split(".", 1)
+        expected = hmac.new(SECRET_KEY, b64.encode("ascii"), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(sig, expected):
+            return None
+        padding = "=" * (-len(b64) % 4)
+        data = json.loads(base64.urlsafe_b64decode(b64 + padding).decode("utf-8"))
+        if isinstance(data, dict) and data.get("email") and data.get("password_hash"):
+            return data
+    except Exception:
+        return None
+    return None
+
+
+def _hydrate_user(users: dict, email: str, account_token: Optional[str]) -> Optional[dict]:
+    """Retrieve user from local store or verified HMAC-signed account token (handles serverless cold starts)."""
+    disk_user = users.get(email)
+    tok_user = _verify_account_token(account_token)
+    if tok_user and tok_user.get("email", "").lower() == email:
+        if disk_user is None or int(tok_user.get("updated_at", 0)) > int(
+            disk_user.get("updated_at") or disk_user.get("created_at") or 0
+        ):
+            users[email] = tok_user
+            _save_users(users)
+            return tok_user
+    return disk_user
+
+
 def _create_reset_token(email: str, ttl_seconds: int = 1800) -> str:
     payload = {
         "email": email.lower().strip(),
@@ -280,10 +327,12 @@ class SignUpRequest(BaseModel):
 class SignInRequest(BaseModel):
     email: str
     password: str
+    account_token: Optional[str] = None
 
 
 class ForgotPasswordRequest(BaseModel):
     email: str
+    account_token: Optional[str] = None
 
 
 class VerifyResetRequest(BaseModel):
@@ -295,12 +344,14 @@ class ResetPasswordRequest(BaseModel):
     email: str
     new_password: str
     confirm_password: str
+    account_token: Optional[str] = None
 
 
 class VerifyPaymentRequest(BaseModel):
     email: str
     plan_id: str
     stripe_session_id: str
+    account_token: Optional[str] = None
 
 
 @app.post("/api/auth/signup")
@@ -316,6 +367,7 @@ def api_signup(req: SignUpRequest):
         raise HTTPException(status_code=409, detail="An account with this email already exists. Please sign in.")
 
     salt, pw_hash = _hash_password(req.password)
+    now = int(time.time())
     users[email] = {
         "email": email,
         "mobile": req.mobile.strip(),
@@ -324,12 +376,14 @@ def api_signup(req: SignUpRequest):
         "plan": None,
         "paid": False,
         "stripe_session_id": None,
-        "created_at": int(time.time()),
+        "created_at": now,
+        "updated_at": now,
     }
     _save_users(users)
     return {
         "ok": True,
         "message": "Account registered successfully. Complete a paid Stripe subscription to access the dashboard.",
+        "account_token": _sign_account_record(users[email]),
         "user": {"email": email, "mobile": req.mobile.strip(), "plan": None, "paid": False},
     }
 
@@ -338,7 +392,7 @@ def api_signup(req: SignUpRequest):
 def api_signin(req: SignInRequest):
     email = req.email.strip().lower()
     users = _load_users()
-    user = users.get(email)
+    user = _hydrate_user(users, email, req.account_token)
     if not user:
         raise HTTPException(
             status_code=401,
@@ -351,6 +405,7 @@ def api_signin(req: SignInRequest):
     return {
         "ok": True,
         "message": "Signed in successfully.",
+        "account_token": _sign_account_record(user),
         "user": {
             "email": user["email"],
             "mobile": user.get("mobile", ""),
@@ -367,7 +422,8 @@ def api_forgot_password(req: ForgotPasswordRequest, request: Request):
         raise HTTPException(status_code=400, detail="Please enter a valid registered email ID.")
 
     users = _load_users()
-    if email not in users:
+    user = _hydrate_user(users, email, req.account_token)
+    if not user:
         raise HTTPException(
             status_code=404,
             detail="This email ID is not registered. Please check your email or create a new account.",
@@ -413,21 +469,24 @@ def api_reset_password(req: ResetPasswordRequest):
         raise HTTPException(status_code=400, detail="New Password and Confirmation Password do not match.")
 
     users = _load_users()
+    existing = _hydrate_user(users, token_email, req.account_token)
     salt, pw_hash = _hash_password(req.new_password)
-    if token_email in users:
-        users[token_email]["salt"] = salt
-        users[token_email]["password_hash"] = pw_hash
-        users[token_email]["updated_at"] = int(time.time())
+    now = int(time.time())
+    if existing:
+        existing["salt"] = salt
+        existing["password_hash"] = pw_hash
+        existing["updated_at"] = now
+        users[token_email] = existing
     else:
-        # Handle stateless serverless cold-start gracefully for valid signed token
         users[token_email] = {
             "email": token_email,
             "mobile": "",
             "salt": salt,
             "password_hash": pw_hash,
             "plan": None,
-            "created_at": int(time.time()),
-            "updated_at": int(time.time()),
+            "paid": False,
+            "created_at": now,
+            "updated_at": now,
         }
     _save_users(users)
     USED_RESET_NONCES.add(payload.get("nonce", ""))
@@ -435,6 +494,7 @@ def api_reset_password(req: ResetPasswordRequest):
     return {
         "ok": True,
         "email": token_email,
+        "account_token": _sign_account_record(users[token_email]),
         "message": "Your password has been updated successfully. You can now sign in with your new password.",
     }
 
@@ -479,16 +539,22 @@ def api_verify_payment(req: VerifyPaymentRequest):
 
     email = req.email.strip().lower()
     users = _load_users()
-    if email in users:
-        users[email]["plan"] = plan_id
-        users[email]["paid"] = True
-        users[email]["stripe_session_id"] = session_id
+    user = _hydrate_user(users, email, req.account_token)
+    account_token = None
+    if user:
+        user["plan"] = plan_id
+        user["paid"] = True
+        user["stripe_session_id"] = session_id
+        user["updated_at"] = int(time.time())
+        users[email] = user
         _save_users(users)
+        account_token = _sign_account_record(user)
 
     return {
         "ok": True,
         "paid": True,
         "plan": PRICING_PLANS[plan_id],
+        "account_token": account_token,
         "message": f"{PRICING_PLANS[plan_id]['name']} license verified and unlocked.",
     }
 

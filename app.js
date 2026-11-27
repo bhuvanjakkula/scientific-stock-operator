@@ -35,10 +35,39 @@ const authSubmitBtn = document.getElementById('auth-submit-btn');
 const authForm = document.getElementById('auth-form');
 const authFeedback = document.getElementById('auth-feedback');
 
+function getAccountVault() {
+    try {
+        return JSON.parse(localStorage.getItem('sso_account_vault') || '{}');
+    } catch (_) {
+        return {};
+    }
+}
+
+function saveAccountToken(email, token) {
+    if (!email || !token) return;
+    const vault = getAccountVault();
+    vault[email.trim().toLowerCase()] = token;
+    localStorage.setItem('sso_account_vault', JSON.stringify(vault));
+}
+
+function getAccountToken(email) {
+    if (!email) return null;
+    const vault = getAccountVault();
+    return vault[email.trim().toLowerCase()] || null;
+}
+
 function showLayer(layerEl) {
     // Strictly block dashboard access if user has not completed paid Stripe subscription
     if (layerEl === layerApp && (!currentUser || !currentUser.paid)) {
         layerEl = currentUser ? layerPaywall : layerAuth;
+    }
+    const backBtn = document.getElementById('btn-back-to-dashboard');
+    if (backBtn) {
+        if (currentUser && currentUser.paid) {
+            backBtn.classList.remove('hidden');
+        } else {
+            backBtn.classList.add('hidden');
+        }
     }
     layerAuth.classList.remove('active');
     layerPaywall.classList.remove('active');
@@ -104,7 +133,10 @@ authForm.addEventListener('submit', async (e) => {
     const password = document.getElementById('password').value;
 
     const endpoint = authMode === 'signup' ? '/api/auth/signup' : '/api/auth/signin';
-    const payload = authMode === 'signup' ? { email, mobile, password } : { email, password };
+    const payload =
+        authMode === 'signup'
+            ? { email, mobile, password }
+            : { email, password, account_token: getAccountToken(email) };
 
     authSubmitBtn.disabled = true;
     try {
@@ -118,6 +150,7 @@ authForm.addEventListener('submit', async (e) => {
             setFeedback(authFeedback, data.detail || 'Authentication failed.', 'error');
             return;
         }
+        if (data.account_token) saveAccountToken(data.user.email, data.account_token);
         currentUser = data.user;
         document.getElementById('header-user-email').textContent = currentUser.email;
         document.getElementById('paywall-user-email').textContent = currentUser.email;
@@ -166,7 +199,7 @@ document.getElementById('forgot-form').addEventListener('submit', async (e) => {
         const res = await fetch('/api/auth/forgot-password', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email }),
+            body: JSON.stringify({ email, account_token: getAccountToken(email) }),
         });
         const data = await res.json();
         if (!res.ok) {
@@ -275,13 +308,20 @@ document.getElementById('reset-password-form').addEventListener('submit', async 
         const res = await fetch('/api/auth/reset-password', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ token, email, new_password, confirm_password }),
+            body: JSON.stringify({
+                token,
+                email,
+                new_password,
+                confirm_password,
+                account_token: getAccountToken(email),
+            }),
         });
         const data = await res.json();
         if (!res.ok) {
             setFeedback(fb, data.detail || 'Could not update password.', 'error');
             return;
         }
+        if (data.account_token) saveAccountToken(email, data.account_token);
         window.history.replaceState({}, document.title, window.location.pathname);
         tabSignin.click();
         document.getElementById('email').value = email;
@@ -346,6 +386,7 @@ document.getElementById('verify-payment-form').addEventListener('submit', async 
                 email: currentUser.email,
                 plan_id: planId,
                 stripe_session_id: sessionId,
+                account_token: getAccountToken(currentUser.email),
             }),
         });
         const data = await res.json();
@@ -353,6 +394,7 @@ document.getElementById('verify-payment-form').addEventListener('submit', async 
             setFeedback(fb, data.detail || 'Payment verification failed. Complete Stripe checkout first.', 'error');
             return;
         }
+        if (data.account_token) saveAccountToken(currentUser.email, data.account_token);
         currentUser.paid = true;
         currentUser.plan = planId;
         document.getElementById('header-plan-label').textContent = PLAN_LABELS[planId] || PLAN_LABELS.professional;
@@ -366,6 +408,7 @@ document.getElementById('verify-payment-form').addEventListener('submit', async 
 });
 
 document.getElementById('btn-switch-plan').addEventListener('click', () => showLayer(layerPaywall));
+document.getElementById('btn-back-to-dashboard').addEventListener('click', () => showLayer(layerApp));
 
 function handleLogout() {
     currentUser = null;
@@ -444,6 +487,11 @@ document.getElementById('decide-form').addEventListener('submit', async (e) => {
         }
         latestDecision = { ...data, input: payload };
         document.getElementById('decide-report-actions').classList.remove('hidden');
+        const addBtn = document.getElementById('btn-add-to-portfolio');
+        if (addBtn) {
+            addBtn.disabled = !(data.accepted && data.shares > 0);
+            addBtn.style.opacity = data.accepted && data.shares > 0 ? '1' : '0.45';
+        }
 
         const badge = data.accepted
             ? `<span class="status-badge status-accept">✓ TRADE ACCEPTED</span>`
