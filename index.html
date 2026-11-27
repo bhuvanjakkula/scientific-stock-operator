@@ -19,6 +19,18 @@
                 <div class="hero-badge">v2.0 Institutional Quant Engine</div>
                 <h1>Scientific Stock Operator</h1>
                 <p class="subtitle">Never ask capital to obey an untested opinion.</p>
+
+                <div class="innovation-brief">
+                    <div class="innovation-col">
+                        <span class="innovation-tag">Key Innovations</span>
+                        <p>Unifies an automated <strong>Risk Codex</strong>, 0–100 <strong>Behavioral Guardrail Scoring</strong>, correlation-aware <strong>VaR/CVaR</strong>, 2,000-path <strong>Monte Carlo</strong> stress testing, <strong>Quarter-Kelly</strong> sizing, and stressed <strong>VWAP liquidation</strong> slicing in one real-time quantitative engine.</p>
+                    </div>
+                    <div class="innovation-col">
+                        <span class="innovation-tag useful-tag">Why It Is Useful</span>
+                        <p>Eliminates emotional over-sizing, blocks rumor-driven entries, exposes hidden liquidity traps before execution, and protects compounding capital from catastrophic drawdowns across advancing, ranging, and unstable markets.</p>
+                    </div>
+                </div>
+
                 <div class="features">
                     <div class="feature-item">
                         <span class="icon">📐</span>
@@ -165,10 +177,14 @@
          ========================================================= -->
     <div id="layer-paywall" class="layer">
         <div class="paywall-container">
+            <div class="paywall-topbar">
+                <span class="user-email-badge" id="paywall-user-email"></span>
+                <button type="button" class="btn-logout" id="btn-paywall-logout">Sign Out</button>
+            </div>
             <header>
-                <div class="hero-badge">USD Monthly Subscriptions</div>
-                <h2>Choose Your Quantitative License</h2>
-                <p>Institutional-grade market discipline scaled for independent traders, systematic quants, and hedge funds. All prices in US Dollars (USD) per month.</p>
+                <div class="hero-badge">Paid License Required • USD Monthly Subscriptions</div>
+                <h2>Subscribe to Unlock the Quant Dashboard</h2>
+                <p>Dashboard access requires an active paid subscription. Choose your monthly plan in US Dollars (USD) and complete secure checkout via Stripe.</p>
             </header>
 
             <div class="pricing-cards">
@@ -186,7 +202,7 @@
                         <li>Stressed Liquidity Haircut Preview</li>
                         <li>Decision Audit Log (JSON Export)</li>
                     </ul>
-                    <button type="button" class="btn btn-outline btn-select-plan" data-plan="starter">Select Starter — $49/mo</button>
+                    <a href="https://buy.stripe.com/6oU6oz1T811z9L9fMO2oE0X" target="_blank" rel="noopener" class="btn btn-outline stripe-pay-btn">Pay with Stripe — $49/mo USD ↗</a>
                 </div>
 
                 <!-- Professional Tier -->
@@ -205,8 +221,7 @@
                         <li>Behavioral Guardrail & Provenance Gating</li>
                         <li>Full Audit Journal (JSON & CSV Export)</li>
                     </ul>
-                    <button type="button" class="btn btn-primary btn-select-plan" data-plan="professional">Activate Professional — $149/mo</button>
-                    <a href="https://buy.stripe.com/test_00wcMXcxM8u10azcAC2oE08" target="_blank" rel="noopener" class="stripe-link">Pay directly via Stripe Checkout ↗</a>
+                    <a href="https://buy.stripe.com/3cI28jdBQaC9cXleIK2oE0W" target="_blank" rel="noopener" class="btn btn-primary stripe-pay-btn">Pay with Stripe — $149/mo USD ↗</a>
                 </div>
 
                 <!-- Enterprise Tier -->
@@ -223,8 +238,24 @@
                         <li>Priority Quant Engineering Support & 99.9% SLA</li>
                         <li>Dedicated Compliance & Audit Reporting</li>
                     </ul>
-                    <button type="button" class="btn btn-outline btn-select-plan" data-plan="enterprise">Activate Enterprise — $499/mo</button>
+                    <a href="https://buy.stripe.com/9B6cMX9lA9y57D1bwy2oE0V" target="_blank" rel="noopener" class="btn btn-outline stripe-pay-btn">Pay with Stripe — $499/mo USD ↗</a>
                 </div>
+            </div>
+
+            <!-- Strict Payment Verification Box -->
+            <div class="payment-verify-panel">
+                <h3>Completed Stripe Checkout? Unlock Your Dashboard</h3>
+                <p>After paying through one of the Stripe links above, select your purchased plan and enter your Stripe Checkout Session ID (<code>cs_live_...</code>) from your payment confirmation to activate access.</p>
+                <div id="verify-payment-feedback" class="feedback-banner hidden"></div>
+                <form id="verify-payment-form" class="verify-payment-form">
+                    <select id="verify-plan-select" required>
+                        <option value="starter">Starter — $49/mo USD</option>
+                        <option value="professional" selected>Professional — $149/mo USD</option>
+                        <option value="enterprise">Enterprise — $499/mo USD</option>
+                    </select>
+                    <input type="text" id="verify-session-id" placeholder="Enter Stripe Checkout Session ID (cs_live_...)" required>
+                    <button type="submit" class="btn btn-primary" id="btn-verify-payment">Verify Payment & Unlock</button>
+                </form>
             </div>
         </div>
     </div>

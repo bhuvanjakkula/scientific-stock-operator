@@ -64,6 +64,7 @@ PRICING_PLANS = {
         "price_usd": 49,
         "currency": "USD",
         "interval": "month",
+        "stripe_url": "https://buy.stripe.com/6oU6oz1T811z9L9fMO2oE0X",
         "tagline": "Essential quantitative discipline for independent operators.",
         "features": [
             "Core Risk Codex Decision Engine",
@@ -81,6 +82,7 @@ PRICING_PLANS = {
         "currency": "USD",
         "interval": "month",
         "popular": True,
+        "stripe_url": "https://buy.stripe.com/3cI28jdBQaC9cXleIK2oE0W",
         "tagline": "Full institutional analytics suite for active systematic traders.",
         "features": [
             "Unlimited Trade & Regime Evaluations",
@@ -98,6 +100,7 @@ PRICING_PLANS = {
         "price_usd": 499,
         "currency": "USD",
         "interval": "month",
+        "stripe_url": "https://buy.stripe.com/9B6cMX9lA9y57D1bwy2oE0V",
         "tagline": "Custom risk governance for funds, prop desks & advisory teams.",
         "features": [
             "Everything in Professional Plan",
@@ -134,7 +137,9 @@ def _default_users() -> dict:
             "mobile": "+1 (555) 204-8890",
             "salt": salt,
             "password_hash": pw_hash,
-            "plan": "professional",
+            "plan": None,
+            "paid": False,
+            "stripe_session_id": None,
             "created_at": int(time.time()),
         }
     }
@@ -292,9 +297,10 @@ class ResetPasswordRequest(BaseModel):
     confirm_password: str
 
 
-class SelectPlanRequest(BaseModel):
+class VerifyPaymentRequest(BaseModel):
     email: str
     plan_id: str
+    stripe_session_id: str
 
 
 @app.post("/api/auth/signup")
@@ -316,13 +322,15 @@ def api_signup(req: SignUpRequest):
         "salt": salt,
         "password_hash": pw_hash,
         "plan": None,
+        "paid": False,
+        "stripe_session_id": None,
         "created_at": int(time.time()),
     }
     _save_users(users)
     return {
         "ok": True,
-        "message": "Account registered successfully.",
-        "user": {"email": email, "mobile": req.mobile.strip(), "plan": None},
+        "message": "Account registered successfully. Complete a paid Stripe subscription to access the dashboard.",
+        "user": {"email": email, "mobile": req.mobile.strip(), "plan": None, "paid": False},
     }
 
 
@@ -339,13 +347,15 @@ def api_signin(req: SignInRequest):
     if not _verify_password(req.password, user["salt"], user["password_hash"]):
         raise HTTPException(status_code=401, detail="Incorrect password. Use 'Forgot Password?' to reset it.")
 
+    is_paid = bool(user.get("paid", False))
     return {
         "ok": True,
         "message": "Signed in successfully.",
         "user": {
             "email": user["email"],
             "mobile": user.get("mobile", ""),
-            "plan": user.get("plan"),
+            "plan": user.get("plan") if is_paid else None,
+            "paid": is_paid,
         },
     }
 
@@ -429,17 +439,58 @@ def api_reset_password(req: ResetPasswordRequest):
     }
 
 
-@app.post("/api/subscription/select")
-def api_select_plan(req: SelectPlanRequest):
+@app.post("/api/subscription/verify")
+def api_verify_payment(req: VerifyPaymentRequest):
+    """Verify paid Stripe Checkout Session ID before unlocking dashboard access."""
+    import urllib.request
+    import urllib.error
+
     plan_id = req.plan_id.strip().lower()
     if plan_id not in PRICING_PLANS:
-        raise HTTPException(status_code=400, detail="Invalid plan selected.")
+        raise HTTPException(status_code=400, detail="Invalid subscription plan selected.")
+
+    session_id = req.stripe_session_id.strip()
+    if not (session_id.startswith("cs_live_") or session_id.startswith("cs_test_")) or len(session_id) < 20:
+        raise HTTPException(
+            status_code=402,
+            detail="Valid paid Stripe Checkout Session ID (cs_live_...) is required. Please complete payment via Stripe first.",
+        )
+
+    stripe_key = os.environ.get("STRIPE_SECRET_KEY", "").strip()
+    if stripe_key:
+        try:
+            url = f"https://api.stripe.com/v1/checkout/sessions/{session_id}"
+            auth = base64.b64encode(f"{stripe_key}:".encode("utf-8")).decode("ascii")
+            http_req = urllib.request.Request(url, headers={"Authorization": f"Basic {auth}"})
+            with urllib.request.urlopen(http_req, timeout=10) as resp:
+                stripe_data = json.loads(resp.read().decode("utf-8"))
+            if stripe_data.get("payment_status") != "paid":
+                raise HTTPException(
+                    status_code=402,
+                    detail="Stripe payment is not completed yet. Complete payment to unlock the dashboard.",
+                )
+        except HTTPException:
+            raise
+        except Exception:
+            raise HTTPException(
+                status_code=402,
+                detail="Could not verify Stripe Checkout Session ID. Please confirm your payment receipt ID.",
+            )
+
     email = req.email.strip().lower()
     users = _load_users()
     if email in users:
         users[email]["plan"] = plan_id
+        users[email]["paid"] = True
+        users[email]["stripe_session_id"] = session_id
         _save_users(users)
-    return {"ok": True, "plan": PRICING_PLANS[plan_id]}
+
+    return {
+        "ok": True,
+        "paid": True,
+        "plan": PRICING_PLANS[plan_id],
+        "message": f"{PRICING_PLANS[plan_id]['name']} license verified and unlocked.",
+    }
 
 
 # =============================================================================

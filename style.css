@@ -182,7 +182,53 @@ h1, h2, h3 {
 .hero-section .subtitle {
     font-size: 1.2rem;
     color: var(--text-secondary);
-    margin-bottom: 32px;
+    margin-bottom: 22px;
+}
+
+.innovation-brief {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 20px;
+}
+
+@media (max-width: 640px) {
+    .innovation-brief { grid-template-columns: 1fr; }
+}
+
+.innovation-col {
+    background: linear-gradient(145deg, rgba(30, 58, 138, 0.22), rgba(15, 23, 42, 0.72));
+    border: 1px solid rgba(96, 165, 250, 0.24);
+    border-radius: 14px;
+    padding: 16px;
+}
+
+.innovation-tag {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #93c5fd;
+    background: rgba(59, 130, 246, 0.16);
+    padding: 3px 9px;
+    border-radius: 999px;
+    margin-bottom: 8px;
+}
+
+.innovation-tag.useful-tag {
+    color: #6ee7b7;
+    background: rgba(16, 185, 129, 0.16);
+}
+
+.innovation-col p {
+    font-size: 0.84rem;
+    color: #cbd5e1;
+    line-height: 1.5;
+}
+
+.innovation-col strong {
+    color: #f8fafc;
 }
 
 .features {
@@ -574,19 +620,58 @@ input[type="range"] {
 
 .pricing-card .btn {
     width: 100%;
-}
-
-.stripe-link {
     display: block;
-    text-align: center;
-    margin-top: 12px;
-    font-size: 0.8rem;
-    color: #93c5fd;
     text-decoration: none;
 }
 
-.stripe-link:hover {
-    text-decoration: underline;
+.paywall-topbar {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+.payment-verify-panel {
+    margin-top: 34px;
+    background: var(--panel-bg);
+    backdrop-filter: blur(18px);
+    border: 1px solid var(--panel-border);
+    border-radius: 18px;
+    padding: 24px 28px;
+    text-align: left;
+    box-shadow: var(--glass-shadow);
+}
+
+.payment-verify-panel h3 {
+    font-size: 1.08rem;
+    margin-bottom: 6px;
+    color: #f8fafc;
+}
+
+.payment-verify-panel p {
+    font-size: 0.86rem;
+    color: var(--text-secondary);
+    margin-bottom: 16px;
+}
+
+.payment-verify-panel code {
+    font-family: 'JetBrains Mono', monospace;
+    background: rgba(255, 255, 255, 0.08);
+    padding: 2px 6px;
+    border-radius: 5px;
+    color: #93c5fd;
+}
+
+.verify-payment-form {
+    display: grid;
+    grid-template-columns: 230px 1fr 220px;
+    gap: 12px;
+    align-items: center;
+}
+
+@media (max-width: 820px) {
+    .verify-payment-form { grid-template-columns: 1fr; }
 }
 
 /* ================================

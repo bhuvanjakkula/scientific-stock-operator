@@ -36,6 +36,10 @@ const authForm = document.getElementById('auth-form');
 const authFeedback = document.getElementById('auth-feedback');
 
 function showLayer(layerEl) {
+    // Strictly block dashboard access if user has not completed paid Stripe subscription
+    if (layerEl === layerApp && (!currentUser || !currentUser.paid)) {
+        layerEl = currentUser ? layerPaywall : layerAuth;
+    }
     layerAuth.classList.remove('active');
     layerPaywall.classList.remove('active');
     layerApp.classList.remove('active');
@@ -122,7 +126,8 @@ authForm.addEventListener('submit', async (e) => {
         }
         currentUser = data.user;
         document.getElementById('header-user-email').textContent = currentUser.email;
-        if (currentUser.plan && PLAN_LABELS[currentUser.plan]) {
+        document.getElementById('paywall-user-email').textContent = currentUser.email;
+        if (currentUser.paid && currentUser.plan && PLAN_LABELS[currentUser.plan]) {
             document.getElementById('header-plan-label').textContent = PLAN_LABELS[currentUser.plan];
             showLayer(layerApp);
         } else {
@@ -320,36 +325,65 @@ document.getElementById('reset-password-form').addEventListener('submit', async 
 })();
 
 // =============================================================================
-// Pricing Tier Selection (Starter / Professional / Enterprise USD/mo)
+// Strict Stripe Payment Verification & Paywall Controls
 // =============================================================================
 
-document.querySelectorAll('.btn-select-plan').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-        const planId = btn.dataset.plan;
-        if (currentUser) {
-            currentUser.plan = planId;
-            try {
-                await fetch('/api/subscription/select', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ email: currentUser.email, plan_id: planId }),
-                });
-            } catch (_) {}
+document.getElementById('verify-payment-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fb = document.getElementById('verify-payment-feedback');
+    clearFeedback(fb);
+
+    if (!currentUser) {
+        setFeedback(fb, 'Please sign in first to link your paid subscription.', 'error');
+        showLayer(layerAuth);
+        return;
+    }
+
+    const planId = document.getElementById('verify-plan-select').value;
+    const sessionId = document.getElementById('verify-session-id').value.trim();
+    const btn = document.getElementById('btn-verify-payment');
+    btn.disabled = true;
+
+    try {
+        const res = await fetch('/api/subscription/verify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                email: currentUser.email,
+                plan_id: planId,
+                stripe_session_id: sessionId,
+            }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.paid) {
+            setFeedback(fb, data.detail || 'Payment verification failed. Complete Stripe checkout first.', 'error');
+            return;
         }
+        currentUser.paid = true;
+        currentUser.plan = planId;
         document.getElementById('header-plan-label').textContent = PLAN_LABELS[planId] || PLAN_LABELS.professional;
+        document.getElementById('verify-session-id').value = '';
         showLayer(layerApp);
-    });
+    } catch (err) {
+        setFeedback(fb, 'Unable to verify Stripe payment right now.', 'error');
+    } finally {
+        btn.disabled = false;
+    }
 });
 
 document.getElementById('btn-switch-plan').addEventListener('click', () => showLayer(layerPaywall));
 
-document.getElementById('btn-logout').addEventListener('click', () => {
+function handleLogout() {
     currentUser = null;
     authForm.reset();
     clearFeedback(authFeedback);
+    clearFeedback(document.getElementById('verify-payment-feedback'));
     showAuthView(viewAuthMain);
     showLayer(layerAuth);
-});
+}
+
+document.getElementById('btn-logout').addEventListener('click', handleLogout);
+document.getElementById('btn-paywall-logout').addEventListener('click', handleLogout);
 
 // =============================================================================
 // Workspace Tab Navigation
