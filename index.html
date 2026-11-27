@@ -3,171 +3,596 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Scientific Stock Operator</title>
+    <title>Scientific Stock Operator — Institutional Risk & Quant Intelligence</title>
     <link rel="stylesheet" href="style.css">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 </head>
 <body>
     <div class="background-mesh"></div>
-    
-    <!-- Layer 1: Landing & Auth -->
+
+    <!-- =========================================================
+         LAYER 1: LANDING, AUTH & FORGOT PASSWORD
+         ========================================================= -->
     <div id="layer-auth" class="layer active">
         <div class="landing-container">
             <div class="hero-section">
+                <div class="hero-badge">v2.0 Institutional Quant Engine</div>
                 <h1>Scientific Stock Operator</h1>
                 <p class="subtitle">Never ask capital to obey an untested opinion.</p>
                 <div class="features">
                     <div class="feature-item">
-                        <span class="icon">📈</span>
-                        <p>Institutional-grade risk management algorithms</p>
+                        <span class="icon">📐</span>
+                        <div>
+                            <strong>Risk Codex & Behavioral Guardrails</strong>
+                            <p>Regime-aware sizing, information provenance gating, and 0–100 discipline scoring.</p>
+                        </div>
                     </div>
                     <div class="feature-item">
                         <span class="icon">🛡️</span>
-                        <p>Automated position sizing based on market regimes</p>
+                        <div>
+                            <strong>Portfolio Correlation & VaR / CVaR Book</strong>
+                            <p>Cluster concentration caps, 99% Expected Shortfall, and live book compliance checks.</p>
+                        </div>
+                    </div>
+                    <div class="feature-item">
+                        <span class="icon">📊</span>
+                        <div>
+                            <strong>Monte Carlo & Kelly Optimization Lab</strong>
+                            <p>2,000-path drawdown stress simulations and Quarter-Kelly geometric compounding curves.</p>
+                        </div>
                     </div>
                     <div class="feature-item">
                         <span class="icon">⚡</span>
-                        <p>Emotionless trading decisions</p>
+                        <div>
+                            <strong>VWAP Liquidity & Forced-Exit Slicer</strong>
+                            <p>Square-root market impact modeling and stressed liquidation haircut schedules.</p>
+                        </div>
                     </div>
                 </div>
             </div>
-            
+
             <div class="auth-panel">
-                <div class="auth-tabs">
-                    <button class="tab-btn active" id="tab-signin">Sign In</button>
-                    <button class="tab-btn" id="tab-signup">Sign Up</button>
+                <!-- Standard Sign In / Sign Up View -->
+                <div id="view-auth-main">
+                    <div class="auth-tabs">
+                        <button type="button" class="tab-btn active" id="tab-signin">Sign In</button>
+                        <button type="button" class="tab-btn" id="tab-signup">Sign Up</button>
+                    </div>
+
+                    <div id="auth-feedback" class="feedback-banner hidden"></div>
+
+                    <form id="auth-form" class="auth-form">
+                        <div class="form-group">
+                            <label for="email">Registered Email ID</label>
+                            <input type="email" id="email" placeholder="trader@scientificoperator.com" required autocomplete="email">
+                        </div>
+                        <div class="form-group hidden" id="mobile-group">
+                            <label for="mobile">Mobile Number</label>
+                            <input type="tel" id="mobile" placeholder="+1 (555) 000-0000" autocomplete="tel">
+                        </div>
+                        <div class="form-group">
+                            <div class="label-row">
+                                <label for="password">Password</label>
+                                <button type="button" class="link-btn" id="btn-open-forgot">Forgot Password?</button>
+                            </div>
+                            <input type="password" id="password" placeholder="Enter your password (min. 8 chars)" required autocomplete="current-password">
+                        </div>
+                        <button type="submit" class="btn btn-primary" id="auth-submit-btn">Sign In to Platform</button>
+                    </form>
+
+                    <div class="demo-hint">
+                        <span>Demo Account:</span>
+                        <code>trader@scientificoperator.com</code> / <code>Operator123!</code>
+                        <button type="button" class="link-btn" id="btn-fill-demo">Auto-fill</button>
+                    </div>
                 </div>
-                <form id="auth-form" class="auth-form">
-                    <div class="form-group">
-                        <label for="email">Email Address</label>
-                        <input type="email" id="email" placeholder="trader@example.com" required>
+
+                <!-- Forgot Password View -->
+                <div id="view-forgot-password" class="hidden">
+                    <div class="auth-subview-header">
+                        <h2>Forgot Password</h2>
+                        <p>Enter your registered user email ID to receive a secure Update Password link.</p>
                     </div>
-                    <div class="form-group">
-                        <label for="mobile">Mobile Number</label>
-                        <input type="tel" id="mobile" placeholder="+1 (555) 000-0000" required>
+
+                    <div id="forgot-feedback" class="feedback-banner hidden"></div>
+
+                    <form id="forgot-form" class="auth-form">
+                        <div class="form-group">
+                            <label for="forgot-email">Registered User Email ID</label>
+                            <input type="email" id="forgot-email" placeholder="Enter your registered email ID" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary" id="btn-send-reset-link">Get Update Password Link</button>
+                    </form>
+
+                    <div id="reset-link-card" class="reset-link-card hidden">
+                        <div class="reset-link-title">Update Password Link Ready</div>
+                        <p class="reset-link-desc">Click below to open your secure password update form (valid for 30 minutes):</p>
+                        <div class="reset-link-box">
+                            <input type="text" id="generated-reset-url" readonly>
+                            <button type="button" class="btn btn-outline btn-sm" id="btn-copy-reset-link">Copy</button>
+                        </div>
+                        <button type="button" class="btn btn-primary" id="btn-open-reset-form">Open Update Password Link →</button>
                     </div>
-                    <div class="form-group">
-                        <label for="password">Password</label>
-                        <input type="password" id="password" placeholder="Enter your secure password" required>
+
+                    <div class="auth-footer-link">
+                        <button type="button" class="link-btn" id="btn-back-to-signin-1">← Back to Sign In</button>
                     </div>
-                    <button type="submit" class="btn btn-primary" id="auth-submit-btn">Continue to Platform</button>
-                </form>
+                </div>
+
+                <!-- Update Password View (New Password + Confirmation Password) -->
+                <div id="view-reset-password" class="hidden">
+                    <div class="auth-subview-header">
+                        <h2>Update Password</h2>
+                        <p>Set a new secure password for your registered account.</p>
+                    </div>
+
+                    <div class="verified-email-pill">
+                        <span>Account:</span> <strong id="reset-email-display"></strong>
+                    </div>
+
+                    <div id="reset-feedback" class="feedback-banner hidden"></div>
+
+                    <form id="reset-password-form" class="auth-form">
+                        <input type="hidden" id="reset-token-input">
+                        <input type="hidden" id="reset-email-input">
+
+                        <div class="form-group">
+                            <label for="new-password">New Password</label>
+                            <input type="password" id="new-password" placeholder="Minimum 8 characters" required minlength="8" autocomplete="new-password">
+                            <div class="password-strength" id="password-strength-bar"><span></span></div>
+                            <small class="field-hint" id="password-strength-text">Use at least 8 characters with letters & numbers.</small>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="confirm-password">Confirmation Password</label>
+                            <input type="password" id="confirm-password" placeholder="Re-enter your new password" required minlength="8" autocomplete="new-password">
+                            <small class="field-hint" id="password-match-text"></small>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary" id="btn-update-password">Update Password</button>
+                    </form>
+
+                    <div class="auth-footer-link">
+                        <button type="button" class="link-btn" id="btn-back-to-signin-2">← Back to Sign In</button>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
 
-    <!-- Layer 2: Paywall / License -->
+    <!-- =========================================================
+         LAYER 2: PRICING MODELS (STARTER / PROFESSIONAL / ENTERPRISE)
+         ========================================================= -->
     <div id="layer-paywall" class="layer">
         <div class="paywall-container">
             <header>
-                <h2>Activate Your Trader's License</h2>
-                <p>Unlock the full power of the Scientific Stock Operator decision engine.</p>
+                <div class="hero-badge">USD Monthly Subscriptions</div>
+                <h2>Choose Your Quantitative License</h2>
+                <p>Institutional-grade market discipline scaled for independent traders, systematic quants, and hedge funds. All prices in US Dollars (USD) per month.</p>
             </header>
-            
+
             <div class="pricing-cards">
-                <div class="pricing-card free-tier">
-                    <h3>Basic Access</h3>
-                    <div class="price">Free</div>
+                <!-- Starter Tier -->
+                <div class="pricing-card">
+                    <div class="tier-label">Independent Trader</div>
+                    <h3>Starter</h3>
+                    <div class="price">$49<span>/mo USD</span></div>
+                    <p class="tier-desc">Essential quantitative risk sizing and regime alignment for disciplined operators.</p>
                     <ul class="features-list">
-                        <li>Basic risk calculations</li>
-                        <li>Standard market regimes</li>
-                        <li>Limited daily analyses</li>
+                        <li>Core Risk Codex Decision Engine</li>
+                        <li>Automated Position Sizing & Stop Guards</li>
+                        <li>Market Regime & RS Alignment Matrix</li>
+                        <li>50 Daily Trade Evaluations</li>
+                        <li>Stressed Liquidity Haircut Preview</li>
+                        <li>Decision Audit Log (JSON Export)</li>
                     </ul>
-                    <button class="btn btn-outline" id="btn-free-use">Start Free Use</button>
+                    <button type="button" class="btn btn-outline btn-select-plan" data-plan="starter">Select Starter — $49/mo</button>
                 </div>
-                
+
+                <!-- Professional Tier -->
                 <div class="pricing-card premium-tier">
                     <div class="popular-badge">Most Popular</div>
-                    <h3>Pro Trader License</h3>
-                    <div class="price">$199<span>/mo</span></div>
+                    <div class="tier-label">Active Quant & Pro Desk</div>
+                    <h3>Professional</h3>
+                    <div class="price">$149<span>/mo USD</span></div>
+                    <p class="tier-desc">Full institutional analytics suite with Monte Carlo, VaR/CVaR, and Kelly optimization.</p>
                     <ul class="features-list">
-                        <li>Advanced position sizing logic</li>
-                        <li>Unlimited daily analyses</li>
-                        <li>Priority market alignment warnings</li>
-                        <li>Export trade plans</li>
+                        <li>Unlimited Trade & Regime Evaluations</li>
+                        <li>Portfolio Risk Book, VaR/CVaR & Clusters</li>
+                        <li>Monte Carlo Stress Lab (2,000 Paths)</li>
+                        <li>Kelly Criterion & Growth Curve Optimizer</li>
+                        <li>VWAP/TWAP Liquidity Impact Slicer</li>
+                        <li>Behavioral Guardrail & Provenance Gating</li>
+                        <li>Full Audit Journal (JSON & CSV Export)</li>
                     </ul>
-                    <a href="https://buy.stripe.com/test_00wcMXcxM8u10azcAC2oE08" target="_blank" class="btn btn-primary" style="display: block; text-decoration: none; margin-top: 20px;">Subscribe Now via Stripe</a>
+                    <button type="button" class="btn btn-primary btn-select-plan" data-plan="professional">Activate Professional — $149/mo</button>
+                    <a href="https://buy.stripe.com/test_00wcMXcxM8u10azcAC2oE08" target="_blank" rel="noopener" class="stripe-link">Pay directly via Stripe Checkout ↗</a>
+                </div>
+
+                <!-- Enterprise Tier -->
+                <div class="pricing-card enterprise-tier">
+                    <div class="tier-label">Funds & Prop Desks</div>
+                    <h3>Enterprise</h3>
+                    <div class="price">$499<span>/mo USD</span></div>
+                    <p class="tier-desc">Custom multi-desk risk governance, programmatic API access, and dedicated quant SLA.</p>
+                    <ul class="features-list">
+                        <li>Everything in Professional Plan</li>
+                        <li>Multi-Desk Governance & Custom Codex Caps</li>
+                        <li>Programmatic REST API & Webhook Alerts</li>
+                        <li>Custom Correlation & Tail-Risk Stress Matrices</li>
+                        <li>Priority Quant Engineering Support & 99.9% SLA</li>
+                        <li>Dedicated Compliance & Audit Reporting</li>
+                    </ul>
+                    <button type="button" class="btn btn-outline btn-select-plan" data-plan="enterprise">Activate Enterprise — $499/mo</button>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Layer 3: Main App -->
+    <!-- =========================================================
+         LAYER 3: INSTITUTIONAL QUANT WORKSPACE
+         ========================================================= -->
     <div id="layer-app" class="layer">
         <div class="app-container">
             <header class="app-header">
                 <div class="header-content">
-                    <h1>Scientific Stock Operator</h1>
-                    <button class="btn-logout" id="btn-logout">Sign Out</button>
-                </div>
-                <p>Decision Engine Active</p>
-            </header>
-
-            <main>
-                <div class="panel form-panel">
-                    <h2>Trade Configuration</h2>
-                    <form id="decide-form">
-                        <div class="form-group">
-                            <label for="equity">Account Equity ($)</label>
-                            <input type="number" id="equity" value="100000" required>
-                        </div>
-                        
-                        <div class="form-row">
-                            <div class="form-group">
-                                <label for="entry">Entry Price</label>
-                                <input type="number" id="entry" step="0.01" value="50.0" required>
-                            </div>
-                            <div class="form-group">
-                                <label for="invalidation">Invalidation Price</label>
-                                <input type="number" id="invalidation" step="0.01" value="48.0" required>
-                            </div>
-                        </div>
-
-                        <div class="form-row">
-                            <div class="form-group">
-                                <label for="adv">Avg Daily Volume</label>
-                                <input type="number" id="adv" value="5000000" required>
-                            </div>
-                            <div class="form-group">
-                                <label for="spread">Bid/Ask Spread</label>
-                                <input type="number" id="spread" step="0.01" value="0.01" required>
-                            </div>
-                        </div>
-
-                        <div class="form-row">
-                            <div class="form-group">
-                                <label for="stock_rs">Stock Rel. Strength</label>
-                                <input type="number" id="stock_rs" step="0.01" value="0.08" required>
-                            </div>
-                            <div class="form-group">
-                                <label for="group_rs">Group Rel. Strength</label>
-                                <input type="number" id="group_rs" step="0.01" value="0.05" required>
-                            </div>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="regime">Market Regime</label>
-                            <select id="regime">
-                                <option value="advance" selected>Advance</option>
-                                <option value="decline">Decline</option>
-                                <option value="range">Range</option>
-                                <option value="unstable">Unstable</option>
-                            </select>
-                        </div>
-
-                        <button type="submit" class="btn btn-primary btn-evaluate">Evaluate Trade</button>
-                    </form>
-                </div>
-
-                <div class="panel results-panel">
-                    <h2>Decision Engine Report</h2>
-                    <div id="results" class="results-empty">
-                        <p>Submit the configuration to see sizing and alignment details.</p>
+                    <div class="brand-group">
+                        <h1>Scientific Stock Operator</h1>
+                        <span class="version-pill">v2.0 Quant Desk</span>
+                    </div>
+                    <div class="header-actions">
+                        <span class="user-email-badge" id="header-user-email">trader@scientificoperator.com</span>
+                        <button type="button" class="plan-badge-btn" id="btn-switch-plan" title="View or change subscription plan">
+                            <span id="header-plan-label">Professional • $149/mo USD</span>
+                        </button>
+                        <button type="button" class="btn-logout" id="btn-logout">Sign Out</button>
                     </div>
                 </div>
-            </main>
+                <p class="status-line">Quantitative Decision Engine Active — Real-Time Risk Codex Connected</p>
+
+                <!-- Workspace Navigation Tabs -->
+                <nav class="workspace-nav" id="workspace-nav">
+                    <button type="button" class="nav-tab active" data-module="module-decide">📐 Decision Engine</button>
+                    <button type="button" class="nav-tab" data-module="module-portfolio">🛡️ Portfolio & VaR</button>
+                    <button type="button" class="nav-tab" data-module="module-montecarlo">📊 Monte Carlo Lab</button>
+                    <button type="button" class="nav-tab" data-module="module-kelly">🎯 Kelly Optimizer</button>
+                    <button type="button" class="nav-tab" data-module="module-liquidity">⚡ Liquidity Slicer</button>
+                    <button type="button" class="nav-tab" data-module="module-journal">📒 Audit Journal <span class="count-pill" id="journal-count">0</span></button>
+                </nav>
+            </header>
+
+            <!-- MODULE 1: TRADE DECISION ENGINE -->
+            <section id="module-decide" class="workspace-module active">
+                <div class="two-col-grid">
+                    <div class="panel form-panel">
+                        <h2>Trade & Codex Configuration</h2>
+                        <form id="decide-form">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="symbol">Ticker Symbol</label>
+                                    <input type="text" id="symbol" value="NVDA" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="side">Direction</label>
+                                    <select id="side">
+                                        <option value="long" selected>Long</option>
+                                        <option value="short">Short</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="regime">Market Regime</label>
+                                    <select id="regime">
+                                        <option value="advance" selected>Advance</option>
+                                        <option value="range">Range</option>
+                                        <option value="decline">Decline</option>
+                                        <option value="unstable">Unstable</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="equity">Account Equity ($ USD)</label>
+                                    <input type="number" id="equity" value="250000" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="risk_fraction">Risk per Idea (%)</label>
+                                    <input type="number" id="risk_fraction" step="0.1" value="1.0" min="0.1" max="10" required>
+                                </div>
+                            </div>
+
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="entry">Entry Price ($)</label>
+                                    <input type="number" id="entry" step="0.01" value="128.50" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="invalidation">Invalidation Stop ($)</label>
+                                    <input type="number" id="invalidation" step="0.01" value="121.00" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="target_price">Target Price ($)</label>
+                                    <input type="number" id="target_price" step="0.01" value="148.00">
+                                </div>
+                            </div>
+
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="win_rate">Est. Win Rate (%)</label>
+                                    <input type="number" id="win_rate" step="1" value="48" min="5" max="95">
+                                </div>
+                                <div class="form-group">
+                                    <label for="est_costs">Slippage/Costs ($/sh)</label>
+                                    <input type="number" id="est_costs" step="0.01" value="0.08" min="0">
+                                </div>
+                                <div class="form-group">
+                                    <label for="spread">Bid/Ask Spread ($)</label>
+                                    <input type="number" id="spread" step="0.01" value="0.02" required>
+                                </div>
+                            </div>
+
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="adv">Avg Daily Volume</label>
+                                    <input type="number" id="adv" value="18000000" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="stock_rs">Stock Rel. Strength</label>
+                                    <input type="number" id="stock_rs" step="0.01" value="0.14" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="group_rs">Group Rel. Strength</label>
+                                    <input type="number" id="group_rs" step="0.01" value="0.09" required>
+                                </div>
+                            </div>
+
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="source_rank">Information Provenance</label>
+                                    <select id="source_rank">
+                                        <option value="1">Rank 1 — Audited Filing (10-K/10-Q)</option>
+                                        <option value="2">Rank 2 — Exchange / Regulatory Notice</option>
+                                        <option value="3">Rank 3 — Verified Management Guidance</option>
+                                        <option value="4" selected>Rank 4 — Independent Quant Research</option>
+                                        <option value="5">Rank 5 — Rumor / Social Tip (Rejected)</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="ownership_top10">Top-10 Ownership (%)</label>
+                                    <input type="number" id="ownership_top10" step="1" value="32" min="0" max="100">
+                                </div>
+                            </div>
+
+                            <div class="checkbox-grid">
+                                <label class="check-item"><input type="checkbox" id="vs_higher_highs" checked> Higher Highs Structure</label>
+                                <label class="check-item"><input type="checkbox" id="vs_volume" checked> Volume Confirms</label>
+                                <label class="check-item"><input type="checkbox" id="vs_breadth" checked> Breadth Expanding</label>
+                                <label class="check-item"><input type="checkbox" id="vs_vol_elevated"> Volatility Elevated</label>
+                                <label class="check-item"><input type="checkbox" id="vs_liq_ok" checked> Liquidity Adequate</label>
+                                <label class="check-item"><input type="checkbox" id="vs_news_div"> News/Price Divergence</label>
+                                <label class="check-item"><input type="checkbox" id="src_cash_flow" checked> Changes Cash Flow</label>
+                                <label class="check-item"><input type="checkbox" id="src_priced_in"> Already Priced In</label>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary btn-evaluate">Run Institutional Codex Evaluation</button>
+                        </form>
+                    </div>
+
+                    <div class="panel results-panel">
+                        <div class="panel-header-row">
+                            <h2>Decision Engine Report</h2>
+                            <div class="report-actions hidden" id="decide-report-actions">
+                                <button type="button" class="btn btn-outline btn-sm" id="btn-add-to-portfolio">+ Add to Book</button>
+                                <button type="button" class="btn btn-outline btn-sm" id="btn-export-plan">Export JSON</button>
+                            </div>
+                        </div>
+                        <div id="results" class="results-empty">
+                            <p>Configure trade parameters and run the Risk Codex to generate institutional sizing, behavioral guardrails, Kelly fractions, and stressed exit previews.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- MODULE 2: PORTFOLIO RISK & VAR/CVAR BOOK -->
+            <section id="module-portfolio" class="workspace-module">
+                <div class="two-col-grid">
+                    <div class="panel">
+                        <h2>Portfolio Book & Correlation Clusters</h2>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="port-equity">Book Equity ($ USD)</label>
+                                <input type="number" id="port-equity" value="250000">
+                            </div>
+                            <div class="form-group">
+                                <label for="port-cluster-cap">Max Cluster Risk (%)</label>
+                                <input type="number" id="port-cluster-cap" step="0.5" value="3.0">
+                            </div>
+                            <div class="form-group">
+                                <label for="port-vol">Daily Vol (%)</label>
+                                <input type="number" id="port-vol" step="0.1" value="2.2">
+                            </div>
+                        </div>
+
+                        <div class="sub-card">
+                            <h3>Add Position to Book</h3>
+                            <div class="form-row">
+                                <div class="form-group"><label>Symbol</label><input type="text" id="add-pos-sym" placeholder="AAPL"></div>
+                                <div class="form-group"><label>Theme Cluster</label><input type="text" id="add-pos-theme" placeholder="AI / Semis"></div>
+                                <div class="form-group"><label>Shares</label><input type="number" id="add-pos-shares" value="200"></div>
+                            </div>
+                            <div class="form-row">
+                                <div class="form-group"><label>Entry ($)</label><input type="number" id="add-pos-entry" step="0.01" value="180"></div>
+                                <div class="form-group"><label>Stop ($)</label><input type="number" id="add-pos-stop" step="0.01" value="171"></div>
+                                <div class="form-group"><label>Side</label>
+                                    <select id="add-pos-side"><option value="long">Long</option><option value="short">Short</option></select>
+                                </div>
+                            </div>
+                            <button type="button" class="btn btn-outline btn-sm" id="btn-manual-add-pos">+ Add Position</button>
+                        </div>
+
+                        <div class="table-wrap">
+                            <table class="data-table" id="portfolio-positions-table">
+                                <thead>
+                                    <tr><th>Symbol</th><th>Cluster</th><th>Side</th><th>Shares</th><th>Entry / Stop</th><th></th></tr>
+                                </thead>
+                                <tbody id="portfolio-positions-body"></tbody>
+                            </table>
+                        </div>
+
+                        <button type="button" class="btn btn-primary btn-evaluate" id="btn-run-portfolio">Analyze Portfolio VaR, CVaR & Codex Compliance</button>
+                    </div>
+
+                    <div class="panel">
+                        <h2>Institutional Risk & VaR Report</h2>
+                        <div id="portfolio-results" class="results-empty">
+                            <p>Run Portfolio Analysis to compute 1-Day VaR (95%/99%), Expected Shortfall (CVaR), Cluster Exposure Caps, and Codex Compliance.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- MODULE 3: MONTE CARLO STRESS LAB -->
+            <section id="module-montecarlo" class="workspace-module">
+                <div class="two-col-grid">
+                    <div class="panel">
+                        <h2>Monte Carlo Drawdown Simulator</h2>
+                        <form id="mc-form">
+                            <div class="form-row">
+                                <div class="form-group"><label for="mc-equity">Initial Equity ($)</label><input type="number" id="mc-equity" value="250000" required></div>
+                                <div class="form-group"><label for="mc-winrate">Win Rate (%)</label><input type="number" id="mc-winrate" value="46" min="5" max="95" required></div>
+                            </div>
+                            <div class="form-row">
+                                <div class="form-group"><label for="mc-payoff">Payoff Ratio (R)</label><input type="number" id="mc-payoff" step="0.1" value="2.3" required></div>
+                                <div class="form-group"><label for="mc-risk">Risk per Trade (%)</label><input type="number" id="mc-risk" step="0.1" value="1.0" required></div>
+                            </div>
+                            <div class="form-row">
+                                <div class="form-group"><label for="mc-trades">Trades Horizon</label><input type="number" id="mc-trades" value="120" min="20" max="500" required></div>
+                                <div class="form-group"><label for="mc-paths">Simulation Paths</label><input type="number" id="mc-paths" value="1000" min="100" max="2000" required></div>
+                            </div>
+                            <div class="form-group">
+                                <label for="mc-cost">Execution Friction (R per trade)</label>
+                                <input type="number" id="mc-cost" step="0.01" value="0.05" min="0" max="0.5">
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-evaluate">Run Monte Carlo Stress Test</button>
+                        </form>
+                    </div>
+
+                    <div class="panel">
+                        <h2>Equity Confidence Fan & Tail Risk</h2>
+                        <div class="canvas-wrap">
+                            <canvas id="mc-canvas" width="600" height="270"></canvas>
+                        </div>
+                        <div id="mc-results" class="results-empty">
+                            <p>Run the Monte Carlo engine to visualize 5th–95th percentile equity paths, max drawdown, and probability of ruin.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- MODULE 4: KELLY & EXPECTANCY OPTIMIZER -->
+            <section id="module-kelly" class="workspace-module">
+                <div class="two-col-grid">
+                    <div class="panel">
+                        <h2>Kelly Criterion & Growth Optimizer</h2>
+                        <form id="kelly-form">
+                            <div class="form-group">
+                                <label for="kelly-winrate">Win Probability (%)</label>
+                                <input type="number" id="kelly-winrate" value="48" min="5" max="95" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="kelly-payoff">Average Win / Average Loss (R)</label>
+                                <input type="number" id="kelly-payoff" step="0.1" value="2.2" min="0.2" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="kelly-cost">Slippage & Commission Friction (R)</label>
+                                <input type="number" id="kelly-cost" step="0.01" value="0.05" min="0" max="0.5">
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-evaluate">Compute Optimal Sizing Curve</button>
+                        </form>
+                    </div>
+
+                    <div class="panel">
+                        <h2>Geometric Growth vs Drawdown Curve</h2>
+                        <div class="canvas-wrap">
+                            <canvas id="kelly-canvas" width="600" height="270"></canvas>
+                        </div>
+                        <div id="kelly-results" class="results-empty">
+                            <p>Calculate Full Kelly, Half-Kelly, and Operator Quarter-Kelly optimal sizing fractions.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- MODULE 5: LIQUIDITY & VWAP IMPACT SLICER -->
+            <section id="module-liquidity" class="workspace-module">
+                <div class="two-col-grid">
+                    <div class="panel">
+                        <h2>Liquidity & Market Impact Simulator</h2>
+                        <form id="liq-form">
+                            <div class="form-row">
+                                <div class="form-group"><label for="liq-price">Displayed Price ($)</label><input type="number" id="liq-price" step="0.01" value="85.00" required></div>
+                                <div class="form-group"><label for="liq-shares">Order Size (Shares)</label><input type="number" id="liq-shares" value="45000" required></div>
+                            </div>
+                            <div class="form-row">
+                                <div class="form-group"><label for="liq-adv">Average Daily Volume</label><input type="number" id="liq-adv" value="650000" required></div>
+                                <div class="form-group"><label for="liq-spread">Bid/Ask Spread ($)</label><input type="number" id="liq-spread" step="0.01" value="0.06" required></div>
+                            </div>
+                            <div class="form-row">
+                                <div class="form-group"><label for="liq-own">Top-10 Ownership (%)</label><input type="number" id="liq-own" value="42" min="0" max="100"></div>
+                                <div class="form-group"><label for="liq-part">Max ADV Participation (%)</label><input type="number" id="liq-part" value="10" min="1" max="40"></div>
+                            </div>
+                            <div class="form-group">
+                                <label for="liq-urgency">Execution Urgency: <strong id="liq-urgency-val">50%</strong></label>
+                                <input type="range" id="liq-urgency" min="0" max="100" value="50">
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-evaluate">Simulate Stressed Execution & VWAP Slices</button>
+                        </form>
+                    </div>
+
+                    <div class="panel">
+                        <h2>Stressed Exit & Execution Schedule</h2>
+                        <div id="liq-results" class="results-empty">
+                            <p>Simulate Almgren-Chriss square-root market impact under normal vs stressed (35% volume) liquidity regimes.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- MODULE 6: DECISION AUDIT JOURNAL -->
+            <section id="module-journal" class="workspace-module">
+                <div class="panel">
+                    <div class="panel-header-row">
+                        <h2>Decision Audit Journal & Process Integrity</h2>
+                        <div class="report-actions">
+                            <button type="button" class="btn btn-outline btn-sm" id="btn-export-journal-json">Export JSON</button>
+                            <button type="button" class="btn btn-outline btn-sm" id="btn-export-journal-csv">Export CSV</button>
+                            <button type="button" class="btn btn-outline btn-sm" id="btn-clear-journal">Clear Log</button>
+                        </div>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Timestamp</th>
+                                    <th>Symbol</th>
+                                    <th>Side</th>
+                                    <th>Verdict</th>
+                                    <th>Shares</th>
+                                    <th>Planned Loss</th>
+                                    <th>Alignment</th>
+                                    <th>Guardrail</th>
+                                </tr>
+                            </thead>
+                            <tbody id="journal-body">
+                                <tr><td colspan="8" class="empty-cell">No trade evaluations recorded yet. Run the Decision Engine to populate your audit trail.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
         </div>
     </div>
+
     <script src="app.js"></script>
 </body>
 </html>

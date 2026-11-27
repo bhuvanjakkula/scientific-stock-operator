@@ -9,9 +9,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, asdict
 from enum import Enum
-from math import sqrt
+from math import sqrt, log, exp
 from typing import Iterable, Optional
 import json
+import random
+import statistics
 
 
 class Side(str, Enum):
@@ -418,3 +420,429 @@ class DecisionRecord:
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), default=str, indent=2)
+
+
+# =============================================================================
+# Advanced Quantitative Engines (v2.0)
+# =============================================================================
+
+def behavioral_guardrail_score(
+    thesis: Thesis,
+    diagnosis: MarketDiagnosis,
+    alignment: Alignment,
+    liquidity: LiquidityProfile,
+    shares: int,
+    expectancy: Optional[Expectancy] = None,
+    source: Optional[InformationClaim] = None,
+) -> dict:
+    """Quantify process discipline and behavioral risk guardrails (0-100)."""
+    score = 0
+    flags: list[str] = []
+
+    # 1. Defined invalidation & asymmetric stop structure (20 pts)
+    if thesis.risk_per_share() > 0:
+        stop_pct = thesis.risk_per_share() / max(thesis.entry, 1e-6)
+        if 0.005 <= stop_pct <= 0.15:
+            score += 20
+        else:
+            score += 12
+            flags.append(
+                f"Stop distance ({stop_pct:.1%}) is outside typical 0.5%-15% structural range."
+            )
+    else:
+        flags.append("Missing invalidation level — uncontrolled tail risk.")
+
+    # 2. Market regime & multi-timeframe alignment (25 pts)
+    if alignment is Alignment.STRONG and not diagnosis.deteriorating():
+        score += 25
+    elif alignment is Alignment.MIXED_GROUP and not diagnosis.deteriorating():
+        score += 17
+        flags.append("Mixed group leadership — reduced conviction sizing applied.")
+    elif alignment is Alignment.ISOLATED_STRENGTH:
+        score += 10
+        flags.append("Isolated strength without broad confirmation — high whipsaw risk.")
+    else:
+        flags.append("Counter-regime or weak alignment — elevated FOMO / catching-knife risk.")
+
+    # 3. Information provenance discipline (20 pts)
+    if source is None:
+        score += 12
+    elif source.source_rank is SourceRank.RUMOR_OR_TIP:
+        flags.append("Tip/rumor provenance detected — unverified narrative bias.")
+    elif source.actionable():
+        rank_bonus = {
+            SourceRank.AUDITED_FILING: 20,
+            SourceRank.EXCHANGE_REGULATORY: 19,
+            SourceRank.VERIFIED_MANAGEMENT: 17,
+            SourceRank.INDEPENDENT_RESEARCH: 15,
+        }.get(source.source_rank, 12)
+        score += rank_bonus
+    else:
+        score += 6
+        flags.append("Catalyst may already be priced in or lacks cash-flow/risk impact.")
+
+    # 4. Mathematical expectancy after costs (20 pts)
+    if expectancy is None:
+        score += 10
+    elif expectancy.favorable:
+        score += 20 if expectancy.payoff_ratio >= 2.0 else 15
+    else:
+        flags.append("Negative post-cost expectancy — mathematically unfavorable bet.")
+
+    # 5. Stressed liquidity & exitability (15 pts)
+    stressed_days = liquidity.days_to_exit(max(shares, 1), stressed=True)
+    haircut_pct = liquidity.paper_vs_realizable(max(shares, 1), stressed=True)["haircut_pct"]
+    if stressed_days <= 2.0 and haircut_pct <= 0.04:
+        score += 15
+    elif stressed_days <= 5.0 and haircut_pct <= 0.08:
+        score += 10
+        flags.append("Moderate stressed market impact — prefer passive slicing.")
+    else:
+        score += 3
+        flags.append("Liquidity trap risk under stressed volume — forced exit haircut elevated.")
+
+    if score >= 90:
+        grade = "A+"
+    elif score >= 80:
+        grade = "A"
+    elif score >= 70:
+        grade = "B"
+    elif score >= 55:
+        grade = "C"
+    elif score >= 40:
+        grade = "D"
+    else:
+        grade = "F"
+
+    return {
+        "score": score,
+        "grade": grade,
+        "flags": flags,
+    }
+
+
+def _percentile(sorted_vals: list[float], pct: float) -> float:
+    if not sorted_vals:
+        return 0.0
+    idx = (len(sorted_vals) - 1) * pct
+    lo = int(idx)
+    hi = min(lo + 1, len(sorted_vals) - 1)
+    frac = idx - lo
+    return sorted_vals[lo] * (1.0 - frac) + sorted_vals[hi] * frac
+
+
+def monte_carlo_stress_test(
+    initial_equity: float = 100_000.0,
+    win_rate: float = 0.45,
+    payoff_ratio: float = 2.2,
+    risk_fraction: float = 0.01,
+    num_trades: int = 100,
+    num_paths: int = 600,
+    cost_r: float = 0.05,
+    seed: Optional[int] = 42,
+) -> dict:
+    """Multi-path Monte Carlo equity and drawdown stress simulator."""
+    num_trades = max(10, min(500, int(num_trades)))
+    num_paths = max(50, min(2000, int(num_paths)))
+    win_rate = max(0.01, min(0.99, float(win_rate)))
+    payoff_ratio = max(0.1, float(payoff_ratio))
+    risk_fraction = max(0.001, min(0.25, float(risk_fraction)))
+    cost_r = max(0.0, float(cost_r))
+
+    rng = random.Random(seed)
+    ending_equities: list[float] = []
+    max_drawdowns: list[float] = []
+    step_values: list[list[float]] = [[] for _ in range(num_trades + 1)]
+    sample_paths: list[list[float]] = []
+
+    ruin_20 = 0
+    ruin_50 = 0
+    profitable = 0
+
+    for p in range(num_paths):
+        eq = initial_equity
+        peak = eq
+        max_dd = 0.0
+        path = [round(eq, 2)]
+        step_values[0].append(eq)
+
+        for t in range(1, num_trades + 1):
+            if rng.random() < win_rate:
+                r_mult = payoff_ratio - cost_r
+            else:
+                r_mult = -1.0 - cost_r
+            eq = max(0.0, eq * (1.0 + risk_fraction * r_mult))
+            if eq > peak:
+                peak = eq
+            dd = (peak - eq) / peak if peak > 0 else 1.0
+            if dd > max_dd:
+                max_dd = dd
+            step_values[t].append(eq)
+            if p < 8:
+                path.append(round(eq, 2))
+
+        ending_equities.append(eq)
+        max_drawdowns.append(max_dd)
+        if max_dd >= 0.20:
+            ruin_20 += 1
+        if max_dd >= 0.50:
+            ruin_50 += 1
+        if eq > initial_equity:
+            profitable += 1
+        if p < 8:
+            sample_paths.append(path)
+
+    ending_equities.sort()
+    max_drawdowns.sort()
+
+    p05_curve, p25_curve, p50_curve, p75_curve, p95_curve = [], [], [], [], []
+    for t in range(num_trades + 1):
+        vals = sorted(step_values[t])
+        p05_curve.append(round(_percentile(vals, 0.05), 2))
+        p25_curve.append(round(_percentile(vals, 0.25), 2))
+        p50_curve.append(round(_percentile(vals, 0.50), 2))
+        p75_curve.append(round(_percentile(vals, 0.75), 2))
+        p95_curve.append(round(_percentile(vals, 0.95), 2))
+
+    p95_dd = _percentile(max_drawdowns, 0.95)
+    med_dd = _percentile(max_drawdowns, 0.50)
+    expectancy_r = win_rate * (payoff_ratio - cost_r) - (1.0 - win_rate) * (1.0 + cost_r)
+
+    return {
+        "initial_equity": initial_equity,
+        "num_trades": num_trades,
+        "num_paths": num_paths,
+        "expectancy_r": round(expectancy_r, 4),
+        "median_ending_equity": round(_percentile(ending_equities, 0.50), 2),
+        "p05_ending_equity": round(_percentile(ending_equities, 0.05), 2),
+        "p95_ending_equity": round(_percentile(ending_equities, 0.95), 2),
+        "median_max_drawdown": round(med_dd, 4),
+        "p95_max_drawdown": round(p95_dd, 4),
+        "recovery_required_p95": round(recovery_gain_required(min(p95_dd, 0.999)), 4),
+        "prob_profit": round(profitable / num_paths, 4),
+        "prob_drawdown_20pct": round(ruin_20 / num_paths, 4),
+        "prob_drawdown_50pct": round(ruin_50 / num_paths, 4),
+        "percentile_curves": {
+            "p05": p05_curve,
+            "p25": p25_curve,
+            "p50": p50_curve,
+            "p75": p75_curve,
+            "p95": p95_curve,
+        },
+        "sample_paths": sample_paths,
+    }
+
+
+def kelly_optimization_curve(
+    win_rate: float,
+    payoff_ratio: float,
+    cost_r: float = 0.05,
+) -> dict:
+    """Compute Kelly criterion fractions and geometric growth vs risk curve."""
+    win_rate = max(0.01, min(0.99, float(win_rate)))
+    payoff_ratio = max(0.1, float(payoff_ratio))
+    cost_r = max(0.0, float(cost_r))
+
+    net_win = max(0.01, payoff_ratio - cost_r)
+    net_loss = 1.0 + cost_r
+    eff_payoff = net_win / net_loss
+
+    full_k = kelly_fraction(win_rate, eff_payoff) / net_loss
+    half_k = full_k * 0.5
+    quarter_k = full_k * 0.25
+    breakeven_wr = net_loss / (net_win + net_loss)
+    expectancy_r = win_rate * net_win - (1.0 - win_rate) * net_loss
+
+    max_f = min(max(full_k * 1.6, 0.06), 0.35)
+    points = []
+    steps = 24
+    for i in range(steps + 1):
+        f = (max_f * i) / steps
+        if 1.0 - f * net_loss <= 0.001:
+            g = -0.5
+        else:
+            g = win_rate * log(1.0 + f * net_win) + (1.0 - win_rate) * log(1.0 - f * net_loss)
+        # Approximate 95th-percentile drawdown over 100 trades heuristic
+        dd95 = min(0.99, 1.0 - exp(-f * net_loss * (10.0 * (1.0 - win_rate) + 3.5)))
+        points.append({
+            "risk_fraction": round(f, 4),
+            "expected_log_growth": round(g, 6),
+            "expected_growth_100": round((exp(g * 100) - 1.0) if g > -0.1 else -0.99, 4),
+            "est_drawdown_95": round(dd95, 4),
+        })
+
+    return {
+        "full_kelly": round(full_k, 4),
+        "half_kelly": round(half_k, 4),
+        "quarter_kelly": round(quarter_k, 4),
+        "breakeven_win_rate": round(breakeven_wr, 4),
+        "expectancy_r": round(expectancy_r, 4),
+        "favorable": expectancy_r > 0,
+        "curve": points,
+    }
+
+
+def liquidity_execution_schedule(
+    liquidity: LiquidityProfile,
+    shares: int,
+    urgency: float = 0.5,
+) -> dict:
+    """Institutional execution & stressed market impact schedule."""
+    shares = max(1, int(shares))
+    urgency = max(0.0, min(1.0, float(urgency)))
+
+    normal = liquidity.paper_vs_realizable(shares, stressed=False)
+    stressed = liquidity.paper_vs_realizable(shares, stressed=True)
+
+    normal_sell_px = liquidity.realized_sell_price(shares, urgency=urgency, stressed=False)
+    stressed_sell_px = liquidity.realized_sell_price(shares, urgency=urgency, stressed=True)
+    normal_impact = liquidity.market_impact_estimate(shares, stressed=False)
+    stressed_impact = liquidity.market_impact_estimate(shares, stressed=True)
+
+    # Optimal VWAP slice schedule under normal & stressed participation caps
+    max_daily_normal = max(1, int(liquidity.average_daily_volume * liquidity.max_participation))
+    max_daily_stressed = max(
+        1, int(liquidity.average_daily_volume * liquidity.stressed_volume_fraction * liquidity.max_participation)
+    )
+
+    slices = []
+    remaining = shares
+    day = 1
+    while remaining > 0 and day <= 10:
+        qty = min(remaining, max_daily_stressed)
+        pct_of_order = qty / shares
+        slices.append({
+            "day": day,
+            "shares": qty,
+            "pct_order": round(pct_of_order, 4),
+            "est_notional": round(qty * stressed_sell_px, 2),
+        })
+        remaining -= qty
+        day += 1
+
+    urgency_matrix = []
+    for u in [0.0, 0.25, 0.5, 0.75, 1.0]:
+        px_s = liquidity.realized_sell_price(shares, urgency=u, stressed=True)
+        hc_pct = max(0.0, (liquidity.displayed_price - px_s) / max(liquidity.displayed_price, 1e-6))
+        urgency_matrix.append({
+            "urgency": u,
+            "realized_price": round(px_s, 4),
+            "haircut_pct": round(hc_pct, 4),
+            "realizable_value": round(px_s * shares, 2),
+        })
+
+    return {
+        "shares": shares,
+        "paper_value": round(liquidity.displayed_price * shares, 2),
+        "normal_realized_price": round(normal_sell_px, 4),
+        "stressed_realized_price": round(stressed_sell_px, 4),
+        "normal_impact_per_share": round(normal_impact, 4),
+        "stressed_impact_per_share": round(stressed_impact, 4),
+        "normal_days_to_exit": round(liquidity.days_to_exit(shares, stressed=False), 2),
+        "stressed_days_to_exit": round(liquidity.days_to_exit(shares, stressed=True), 2),
+        "normal_haircut_pct": round(normal["haircut_pct"], 4),
+        "stressed_haircut_pct": round(stressed["haircut_pct"], 4),
+        "stressed_haircut_dollars": round(stressed["haircut"], 2),
+        "max_daily_shares_normal": max_daily_normal,
+        "max_daily_shares_stressed": max_daily_stressed,
+        "vwap_stressed_slices": slices,
+        "urgency_matrix": urgency_matrix,
+    }
+
+
+def portfolio_risk_analytics(
+    portfolio: Portfolio,
+    daily_vol_pct: float = 0.022,
+    intra_cluster_corr: float = 0.65,
+    inter_cluster_corr: float = 0.25,
+) -> dict:
+    """Institutional portfolio risk, correlation VaR/CVaR, and cluster breakdown."""
+    eq = portfolio.budget.account_equity
+    gross = portfolio.gross_exposure()
+    net = portfolio.net_exposure()
+    planned = portfolio.planned_risk()
+    violations = portfolio.violations()
+
+    # Map symbol -> theme
+    sym_to_theme: dict[str, str] = {}
+    for theme, syms in portfolio.clusters.items():
+        for s in syms:
+            sym_to_theme[s] = theme
+
+    # Parametric portfolio 1-day variance with cluster correlation matrix
+    n = len(portfolio.positions)
+    port_var_dollars_sq = 0.0
+    total_stressed_haircut = 0.0
+    max_exit_days = 0.0
+
+    for i, pi in enumerate(portfolio.positions):
+        sign_i = 1.0 if pi.thesis.side is Side.LONG else -1.0
+        vol_i = pi.notional * daily_vol_pct * sign_i
+        liq_preview = pi.liquidity.paper_vs_realizable(max(pi.shares, 1), stressed=True)
+        total_stressed_haircut += max(0.0, liq_preview["haircut"])
+        max_exit_days = max(max_exit_days, liq_preview["stressed_days_to_exit"])
+
+        for j, pj in enumerate(portfolio.positions):
+            sign_j = 1.0 if pj.thesis.side is Side.LONG else -1.0
+            vol_j = pj.notional * daily_vol_pct * sign_j
+            if i == j:
+                rho = 1.0
+            elif (
+                sym_to_theme.get(pi.thesis.symbol)
+                and sym_to_theme.get(pi.thesis.symbol) == sym_to_theme.get(pj.thesis.symbol)
+            ):
+                rho = intra_cluster_corr
+            else:
+                rho = inter_cluster_corr
+            port_var_dollars_sq += vol_i * vol_j * rho
+
+    port_daily_std = sqrt(max(0.0, port_var_dollars_sq))
+    var_95 = 1.645 * port_daily_std
+    var_99 = 2.326 * port_daily_std
+    cvar_99 = 2.665 * port_daily_std  # Normal Expected Shortfall at 99%
+
+    # Cluster breakdown
+    cluster_breakdown = []
+    cap_dollars = eq * portfolio.budget.max_correlated_cluster
+    for theme, syms in portfolio.clusters.items():
+        cr = portfolio.cluster_risk(theme)
+        notional_c = sum(p.notional for p in portfolio.positions if p.thesis.symbol in syms)
+        cluster_breakdown.append({
+            "theme": theme,
+            "symbols": syms,
+            "planned_risk": round(cr, 2),
+            "planned_risk_pct": round(cr / eq, 4) if eq else 0.0,
+            "notional": round(notional_c, 2),
+            "cap_dollars": round(cap_dollars, 2),
+            "breached": cr > cap_dollars + 1e-6,
+        })
+
+    # Diversification score (0-100)
+    undiversified_std = sum(p.notional * daily_vol_pct for p in portfolio.positions)
+    if undiversified_std > 0 and n > 1:
+        div_ratio = 1.0 - (port_daily_std / undiversified_std)
+        diversification_score = min(100, max(10, int(round(div_ratio * 220))))
+    elif n == 1:
+        diversification_score = 20
+    else:
+        diversification_score = 100
+
+    return {
+        "account_equity": round(eq, 2),
+        "position_count": n,
+        "gross_exposure": round(gross, 2),
+        "gross_exposure_pct": round(gross / eq, 4) if eq else 0.0,
+        "net_exposure": round(net, 2),
+        "net_exposure_pct": round(net / eq, 4) if eq else 0.0,
+        "aggregate_planned_risk": round(planned, 2),
+        "aggregate_planned_risk_pct": round(planned / eq, 4) if eq else 0.0,
+        "var_95_1d": round(var_95, 2),
+        "var_99_1d": round(var_99, 2),
+        "cvar_99_1d": round(cvar_99, 2),
+        "stressed_liquidation_haircut": round(total_stressed_haircut, 2),
+        "max_stressed_days_to_exit": round(max_exit_days, 2),
+        "diversification_score": diversification_score,
+        "cluster_breakdown": cluster_breakdown,
+        "violations": violations,
+        "compliant": len(violations) == 0,
+    }
